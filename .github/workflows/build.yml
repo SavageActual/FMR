@@ -1,0 +1,48 @@
+name: Build AnimationMotionRevolution.dll (Fallout 4 1.10.163)
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-2022
+
+    steps:
+      - name: Check out (with CommonLibF4 submodule)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up xmake
+        uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: latest
+
+      - name: Cache xmake packages
+        uses: actions/cache@v4
+        with:
+          path: ~/AppData/Local/.xmake/packages
+          key: xmake-packages-${{ runner.os }}-${{ hashFiles('xmake.lua', 'lib/commonlibf4/CommonLibF4/xmake.lua') }}
+
+      - name: Configure (1.10.163 only)
+        run: xmake f -y -m releasedbg --fallout_f4=y --fallout_f4ng=n --fallout_f4vr=n
+
+      - name: Build
+        run: xmake build -y -v AnimationMotionRevolution
+
+      - name: Collect output
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path out/Data/F4SE/Plugins | Out-Null
+          Get-ChildItem -Recurse build -Include AnimationMotionRevolution.dll, AnimationMotionRevolution.pdb | Copy-Item -Destination out/Data/F4SE/Plugins
+          Copy-Item dist/Data/F4SE/Plugins/AnimationMotionRevolution.ini out/Data/F4SE/Plugins/
+          Get-ChildItem -Recurse out | Select-Object FullName, Length
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: AnimationMotionRevolution-1.10.163
+          path: out/
+          if-no-files-found: error
